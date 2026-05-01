@@ -1,0 +1,49 @@
+version: '3.9'
+services:
+  db:
+    image: postgis/postgis:16-3.3
+    environment:
+      POSTGRES_USER: fs
+      POSTGRES_PASSWORD: fs
+      POSTGRES_DB: fieldservice
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fs"]
+    volumes:
+      - db_data:/var/lib/postgresql/data
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+  backend:
+    build: ./backend
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    env_file: .env.example
+    depends_on:
+      - db
+      - redis
+    ports:
+      - "8000:8000"
+  frontend-dispatch:
+    build: ./frontend-dispatch
+    environment:
+      VITE_API_URL: http://localhost:8000
+    ports:
+      - "5173:5173"
+  pwa-tech:
+    build: ./pwa-tech
+    environment:
+      VITE_API_URL: http://localhost:8000
+    ports:
+      - "5174:5173"
+  osrm:
+    image: osrm/osrm-backend
+    command: osrm-routed --algorithm ch /data/berlin-latest.osrm
+    ports:
+      - "5000:5000"
+    volumes:
+      - osrm_data:/data
+volumes:
+  db_data:
+  osrm_data:
